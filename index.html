@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的知識庫</title>
+<style>
+:root{--bd:#a2a9b1;--bg2:#f8f9fa;--link:#0645ad;--tx:#202122;--serif:Georgia,"Noto Serif TC","PMingLiU",serif}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.75 -apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:var(--tx);background:#fff}
+a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
+button{font:inherit;cursor:pointer;border:1px solid var(--bd);background:#fff;color:var(--tx);border-radius:3px;padding:5px 12px}
+button:hover{background:#eaecf0}button:disabled{opacity:.5;cursor:default}
+.pri{background:#36c;border-color:#36c;color:#fff}.pri:hover{background:#2a4b8d}
+:focus-visible{outline:2px solid #36c;outline-offset:1px}
+header{position:sticky;top:0;z-index:10;display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;padding:8px 16px;background:var(--bg2);border-bottom:1px solid var(--bd)}
+.brand{font:700 20px var(--serif);color:var(--tx)}
+nav{display:flex;gap:2px;flex:1;overflow-x:auto}
+nav a{padding:5px 10px;border:1px solid transparent;border-radius:3px;white-space:nowrap}
+nav a.on{background:#fff;border-color:var(--bd);color:var(--tx);font-weight:600}
+#admin{border-color:transparent;background:none;color:#72777d;font-size:13px}
+main{max-width:1000px;margin:0 auto;padding:20px 16px 60px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px;border-bottom:1px solid var(--bd)}
+h1{margin:0 0 4px;font:400 30px/1.3 var(--serif)}
+.md h2{margin:1.4em 0 .6em;font:400 22px/1.3 var(--serif);border-bottom:1px solid var(--bd)}
+.md h3{font:700 17px var(--serif);margin:1.2em 0 .4em}
+.md table{border-collapse:collapse;margin:1em 0;background:var(--bg2)}
+.md th,.md td{border:1px solid var(--bd);padding:5px 10px}.md th{background:#eaecf0}
+.md blockquote{margin:1em 0;padding:2px 14px;border-left:4px solid var(--bd);background:var(--bg2)}
+.md code{background:#eaecf0;padding:1px 4px;border-radius:2px}
+.md img{max-width:100%}
+.md>:first-child{margin-top:0}
+.infobox{float:right;width:300px;margin:0 0 16px 20px;border:1px solid var(--bd);border-collapse:collapse;background:var(--bg2);font-size:13px;line-height:1.5}
+.infobox caption{caption-side:top;padding:6px 8px;background:#dfe8f7;border:1px solid var(--bd);border-bottom:0;font-weight:700;font-size:15px;text-align:center}
+.infobox th,.infobox td{padding:5px 8px;vertical-align:top;border-top:1px solid #eaecf0}
+.infobox th{width:38%;text-align:left}
+.foot{clear:both;margin-top:40px;padding-top:8px;border-top:1px solid var(--bd);color:#54595d;font-size:13px}
+.note{padding:14px;border:1px solid var(--bd);background:var(--bg2)}
+.ed label{display:block;margin:16px 0 4px;font-weight:700}
+.ed input,.ed textarea{width:100%;font:inherit;padding:6px 8px;border:1px solid var(--bd);border-radius:3px}
+.ed textarea{min-height:420px;resize:vertical;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace}
+.row{display:grid;grid-template-columns:1fr 2fr auto;gap:6px;margin-bottom:6px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pv{min-height:420px;max-height:640px;overflow:auto;padding:4px 14px;border:1px solid var(--bd)}
+.bar{display:flex;align-items:center;gap:10px;margin-top:18px}
+.err{color:#b32424;margin:8px 0 0;min-height:1.2em}
+dialog{width:min(360px,92vw);padding:20px;border:1px solid var(--bd);border-radius:4px}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog h3{margin:0 0 4px;font:700 18px var(--serif)}
+dialog label{display:block;margin-top:12px;font-weight:600}
+dialog input{width:100%;margin-top:4px;font:inherit;padding:6px 8px;border:1px solid var(--bd);border-radius:3px}
+.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+@media(max-width:720px){
+ nav{order:3;flex:0 0 100%}.brand{flex:1}
+ h1{font-size:25px}
+ .infobox{float:none;width:100%;margin:0 0 16px}
+ .split{grid-template-columns:1fr}.pv{min-height:200px}.ed textarea{min-height:300px}
+}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="#home" id="brand"></a>
+  <nav id="nav" aria-label="主要選單"></nav>
+  <button id="admin" type="button">管理員登入</button>
+</header>
+<main id="main"><p>載入中…</p></main>
+
+<dialog id="dlg">
+  <form id="lf">
+    <h3>管理員登入</h3>
+    <label>Email<input id="em" type="email" required autocomplete="username"></label>
+    <label>密碼<input id="pw" type="password" required autocomplete="current-password"></label>
+    <p class="err" id="le" role="alert"></p>
+    <div class="acts"><button type="button" id="lc">取消</button><button class="pri">登入</button></div>
+  </form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script>
+/* ============ 設定區：換成你自己的 Supabase 專案資訊 ============ */
+const SUPABASE_URL = 'https://imlajzqxldrkygiotrov.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_Ko-E7_4bP8TRwPvz_jf-Xw_yKGOOdry';
+const SITE_NAME = 'testwebforpresent';
+/* ============================================================== */
+
+const NAV = [['home','首頁 / 總覽'],['profile','個人簡介'],['company','公司介紹'],['experience','專業與經歷'],['contact','聯絡資訊']];
+const $ = s => document.querySelector(s);
+const h = (t, p = {}, ...k) => {
+  const e = document.createElement(t);
+  for (const x in p) x in e ? e[x] = p[x] : e.setAttribute(x, p[x]);
+  e.append(...k.filter(c => c != null));
+  return e;
+};
+const md = t => DOMPurify.sanitize(marked.parse(t || ''));
+const cur = () => { const s = location.hash.slice(1); return NAV.some(n => n[0] === s) ? s : 'home'; };
+
+let sb, user = null, cache = {}, editing = false, slug = cur(), loadErr = '', revert = false;
+
+function renderNav() {
+  $('#nav').replaceChildren(...NAV.map(([s, t]) =>
+    h('a', { href: '#' + s, textContent: t, className: s === slug ? 'on' : '' })));
+}
+
+function infobox(ib) {
+  if (!ib || (!ib.title && !(ib.rows || []).length)) return null;
+  const t = h('table', { className: 'infobox' });
+  if (ib.title) t.append(h('caption', { textContent: ib.title }));
+  (ib.rows || []).forEach(r => t.append(h('tr', {}, h('th', { textContent: r.label }), h('td', { textContent: r.value }))));
+  return t;
+}
+
+function render() {
+  renderNav();
+  const p = cache[slug], m = $('#main');
+  if (!p) { m.replaceChildren(h('p', { className: 'note', textContent: loadErr || '找不到此頁面。' })); return; }
+  document.title = p.title + ' - ' + SITE_NAME;
+  editing ? renderEdit(p, m) : renderView(p, m);
+}
+
+function renderView(p, m) {
+  const body = h('div', { className: 'md' });
+  body.innerHTML = md(p.content);
+  const when = p.updated_at ? new Date(p.updated_at).toLocaleString('zh-TW', { hour12: false }) : '';
+  m.replaceChildren(h('article', {},
+    h('div', { className: 'top' }, h('h1', { textContent: p.title }),
+      user ? h('button', { textContent: '編輯本頁', onclick: () => { editing = true; render(); scrollTo(0, 0); } }) : null),
+    infobox(p.infobox), body,
+    h('div', { className: 'foot', textContent: '本頁最後編輯於 ' + when })));
+}
+
+function renderEdit(p, m) {
+  const ib = p.infobox || { title: '', rows: [] };
+  const rows = (ib.rows || []).map(r => ({ label: r.label || '', value: r.value || '' }));
+  const ti = h('input', { value: p.title, maxLength: 200 });
+  const it = h('input', { value: ib.title || '', placeholder: '資訊欄標題（標題與列皆留空則不顯示資訊欄）' });
+  const box = h('div');
+  const draw = () => box.replaceChildren(...rows.map((r, i) => h('div', { className: 'row' },
+    h('input', { value: r.label, placeholder: '欄位', oninput: e => r.label = e.target.value }),
+    h('input', { value: r.value, placeholder: '內容', oninput: e => r.value = e.target.value }),
+    h('button', { type: 'button', textContent: '✕', title: '刪除此列', onclick: () => { rows.splice(i, 1); draw(); } }))));
+  draw();
+  const ta = h('textarea', { value: p.content, spellcheck: false });
+  const pv = h('div', { className: 'md pv' });
+  const upd = () => pv.innerHTML = md(ta.value);
+  ta.oninput = upd; upd();
+  const msg = h('span', { className: 'err' });
+  const save = h('button', { className: 'pri', textContent: '儲存發布', onclick: async () => {
+    save.disabled = true; msg.textContent = '儲存中…';
+    const rs = rows.map(r => ({ label: r.label.trim(), value: r.value.trim() })).filter(r => r.label || r.value);
+    const infobox = (it.value.trim() || rs.length) ? { title: it.value.trim(), rows: rs } : null;
+    const { data, error } = await sb.from('pages')
+      .upsert({ slug, title: ti.value.trim() || p.title, infobox, content: ta.value }, { onConflict: 'slug' })
+      .select().single();
+    if (error) { msg.textContent = '儲存失敗：' + error.message; save.disabled = false; return; }
+    cache[slug] = data; editing = false; render(); scrollTo(0, 0);
+  } });
+  const cancel = h('button', { type: 'button', textContent: '取消', onclick: () => {
+    if (ta.value !== p.content && !confirm('尚未儲存的內容將會遺失，確定取消？')) return;
+    editing = false; render();
+  } });
+  m.replaceChildren(h('div', { className: 'ed' },
+    h('div', { className: 'top' }, h('h1', { textContent: '編輯：' + p.title })),
+    h('label', { textContent: '頁面標題' }), ti,
+    h('label', { textContent: '右側資訊欄（選填）' }), it, h('div', { style: 'margin-top:6px' }), box,
+    h('button', { type: 'button', textContent: '＋ 新增一列', onclick: () => { rows.push({ label: '', value: '' }); draw(); } }),
+    h('label', { textContent: '內文（Markdown，右側／下方即時預覽；站內連結可寫成 [公司介紹](#company)）' }),
+    h('div', { className: 'split' }, ta, pv),
+    h('div', { className: 'bar' }, save, cancel, msg)));
+}
+
+addEventListener('hashchange', () => {
+  if (revert) { revert = false; return; }
+  const s = cur();
+  if (editing && s !== slug && !confirm('尚未儲存的內容將會遺失，確定離開？')) { revert = true; location.hash = '#' + slug; return; }
+  editing = false; slug = s; render(); scrollTo(0, 0);
+});
+addEventListener('beforeunload', e => { if (editing) e.preventDefault(); });
+
+/* ---- 登入／登出 ---- */
+const dlg = $('#dlg');
+$('#admin').onclick = () => user ? sb && sb.auth.signOut() : dlg.showModal();
+$('#lc').onclick = () => dlg.close();
+$('#lf').onsubmit = async e => {
+  e.preventDefault();
+  const b = e.submitter; b.disabled = true; $('#le').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value });
+  b.disabled = false;
+  if (error) { $('#le').textContent = '登入失敗：' + (/invalid login/i.test(error.message) ? '帳號或密碼錯誤' : error.message); return; }
+  $('#pw').value = ''; dlg.close();
+};
+
+/* ---- 啟動 ---- */
+(async () => {
+  $('#brand').textContent = SITE_NAME;
+  renderNav();
+  if (!SUPABASE_URL || SUPABASE_URL.includes('YOUR-') || SUPABASE_ANON_KEY.includes('YOUR-')) {
+    loadErr = '尚未設定：請在 index.html 最上方的設定區填入 SUPABASE_URL 與 SUPABASE_ANON_KEY。';
+    render(); return;
+  }
+  sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  let ready = false;
+  sb.auth.onAuthStateChange((_ev, s) => {
+    user = s ? s.user : null;
+    $('#admin').textContent = user ? '登出' : '管理員登入';
+    if (!user) editing = false;
+    if (ready) render();
+  });
+  const { data, error } = await sb.from('pages').select('*');
+  if (error) loadErr = '資料載入失敗：' + error.message;
+  else (data || []).forEach(p => cache[p.slug] = p);
+  ready = true; render();
+})();
+</script>
+</body>
+</html>
