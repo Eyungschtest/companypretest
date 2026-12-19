@@ -44,6 +44,17 @@ h1{margin:0 0 4px;font:400 30px/1.3 var(--serif)}
 .pv{min-height:420px;max-height:640px;overflow:auto;padding:4px 14px;border:1px solid var(--bd)}
 .bar{display:flex;align-items:center;gap:10px;margin-top:18px}
 .err{color:#b32424;margin:8px 0 0;min-height:1.2em}
+.fig{width:var(--w,100%);margin:.6em 0;padding:4px;border:1px solid var(--bd);background:var(--bg2);font-size:13px;line-height:1.5}
+.fig img{display:block;width:100%;height:auto}
+.fig figcaption{padding:4px 2px 0}
+.fig-center{margin:.6em auto;clear:both}
+.fig-right{float:right;margin-left:18px}
+.fig-left{float:left;margin-right:18px}
+.md p:empty{display:none}
+.ibimg{padding:6px;text-align:center;background:#fff}.ibimg img{display:block;max-width:100%;height:auto;margin:0 auto}
+.tb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0}.tb select{font:inherit;padding:4px}
+.st{color:#54595d;font-size:13px}.hint{margin:0 0 6px;color:#54595d;font-size:13px}
+.ibr{display:grid;grid-template-columns:1fr auto;gap:6px}
 dialog{width:min(360px,92vw);padding:20px;border:1px solid var(--bd);border-radius:4px}
 dialog::backdrop{background:rgba(0,0,0,.4)}
 dialog h3{margin:0 0 4px;font:700 18px var(--serif)}
@@ -54,6 +65,7 @@ dialog input{width:100%;margin-top:4px;font:inherit;padding:6px 8px;border:1px s
  nav{order:3;flex:0 0 100%}.brand{flex:1}
  h1{font-size:25px}
  .infobox{float:none;width:100%;margin:0 0 16px}
+ .fig{float:none!important;width:max(var(--w),60%);margin:.6em auto!important}
  .split{grid-template-columns:1fr}.pv{min-height:200px}.ed textarea{min-height:300px}
 }
 </style>
@@ -84,6 +96,7 @@ dialog input{width:100%;margin-top:4px;font:inherit;padding:6px 8px;border:1px s
 const SUPABASE_URL = 'https://imlajzqxldrkygiotrov.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_Ko-E7_4bP8TRwPvz_jf-Xw_yKGOOdry';
 const SITE_NAME = 'testwebforpresent';
+const BUCKET = 'wiki-images'; // Supabase Storage 圖片儲存桶名稱（需與 SQL 一致）
 /* ============================================================== */
 
 const NAV = [['home','首頁 / 總覽'],['profile','個人簡介'],['company','公司介紹'],['experience','專業與經歷'],['contact','聯絡資訊']];
@@ -95,6 +108,44 @@ const h = (t, p = {}, ...k) => {
   return e;
 };
 const md = t => DOMPurify.sanitize(marked.parse(t || ''));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+
+/* 圖片語法：![圖說](網址#位置-寬度)，位置 = left / center / right，寬度 = 10~100（%） */
+marked.use({ renderer: { image(href, title, text) {
+  const m = /#(left|right|center)-(\d{1,3})$/.exec(href || '');
+  const src = (href || '').replace(/#.*$/, '');
+  if (!m || !/^https?:\/\//i.test(src)) return false;
+  const w = Math.min(100, Math.max(10, +m[2]));
+  return `<figure class="fig fig-${m[1]}" style="--w:${w}%"><img src="${esc(src)}" alt="${esc(text)}" loading="lazy">${text ? `<figcaption>${esc(text)}</figcaption>` : ''}</figure>`;
+} } });
+
+async function shrink(f) { // 大圖自動縮小（最寬 1600px），節省免費額度
+  if (f.type === 'image/gif') return f;
+  const bmp = await createImageBitmap(f);
+  if (bmp.width <= 1600 && f.size <= 1.5e6) { bmp.close(); return f; }
+  const k = Math.min(1, 1600 / bmp.width), c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+  const type = f.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+  return new Promise(r => c.toBlob(b => r(b ? new File([b], f.name, { type }) : f), type, .85));
+}
+
+async function upload(file) {
+  if (!/^image\/(jpeg|png|gif|webp)$/.test(file.type)) throw new Error('只支援 JPG、PNG、GIF、WebP 圖片');
+  const f = await shrink(file);
+  if (f.size > 5 * 1024 * 1024) throw new Error('圖片超過 5 MB，請先縮小');
+  const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp' }[f.type];
+  const path = `${slug}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const { error } = await sb.storage.from(BUCKET).upload(path, f, { contentType: f.type, cacheControl: '31536000' });
+  if (error) throw error;
+  return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+const choose = (multi, cb) => {
+  const i = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/gif,image/webp', multiple: multi });
+  i.onchange = () => cb([...i.files]); i.click();
+};
+
 const cur = () => { const s = location.hash.slice(1); return NAV.some(n => n[0] === s) ? s : 'home'; };
 
 let sb, user = null, cache = {}, editing = false, slug = cur(), loadErr = '', revert = false;
@@ -105,9 +156,11 @@ function renderNav() {
 }
 
 function infobox(ib) {
-  if (!ib || (!ib.title && !(ib.rows || []).length)) return null;
+  if (!ib || (!ib.title && !ib.image && !(ib.rows || []).length)) return null;
   const t = h('table', { className: 'infobox' });
   if (ib.title) t.append(h('caption', { textContent: ib.title }));
+  if (ib.image && /^https?:\/\//i.test(ib.image))
+    t.append(h('tr', {}, h('td', { colSpan: 2, className: 'ibimg' }, h('img', { src: ib.image, alt: ib.title || '', loading: 'lazy' }))));
   (ib.rows || []).forEach(r => t.append(h('tr', {}, h('th', { textContent: r.label }), h('td', { textContent: r.value }))));
   return t;
 }
@@ -136,6 +189,12 @@ function renderEdit(p, m) {
   const rows = (ib.rows || []).map(r => ({ label: r.label || '', value: r.value || '' }));
   const ti = h('input', { value: p.title, maxLength: 200 });
   const it = h('input', { value: ib.title || '', placeholder: '資訊欄標題（標題與列皆留空則不顯示資訊欄）' });
+  const ii = h('input', { value: ib.image || '', placeholder: '資訊欄圖片網址（選填，可按右側上傳）' });
+  const iu = h('button', { type: 'button', textContent: '上傳圖片', onclick: () => choose(false, async fs => {
+    if (!fs[0]) return;
+    try { st.textContent = '上傳中…'; ii.value = await upload(fs[0]); st.textContent = '已上傳資訊欄圖片'; }
+    catch (e) { st.textContent = '上傳失敗：' + (e.message || e); }
+  }) });
   const box = h('div');
   const draw = () => box.replaceChildren(...rows.map((r, i) => h('div', { className: 'row' },
     h('input', { value: r.label, placeholder: '欄位', oninput: e => r.label = e.target.value }),
@@ -146,11 +205,29 @@ function renderEdit(p, m) {
   const pv = h('div', { className: 'md pv' });
   const upd = () => pv.innerHTML = md(ta.value);
   ta.oninput = upd; upd();
+  const st = h('span', { className: 'st' });
+  const pos = h('select', {}, ...[['center', '置中'], ['right', '靠右，文字環繞'], ['left', '靠左，文字環繞']]
+    .map(([v, t]) => h('option', { value: v, textContent: t })));
+  const wd = h('select', {}, ...[25, 40, 60, 80, 100].map(v => h('option', { value: v, textContent: v + '%', selected: v === 60 })));
+  const ins = t => { ta.setRangeText(t, ta.selectionStart, ta.selectionEnd, 'end'); ta.focus(); upd(); };
+  const up = async fs => {
+    for (const f of fs) {
+      try {
+        st.textContent = '上傳中：' + f.name + '…';
+        const url = await upload(f);
+        ins(`\n\n![圖片說明](${url}#${pos.value}-${wd.value})\n\n`);
+        st.textContent = '已插入圖片，可修改方括號內的圖說（留空則不顯示圖說）';
+      } catch (e) { st.textContent = '上傳失敗：' + (e.message || e); }
+    }
+  };
+  const imgs = e => [...(e.clipboardData || e.dataTransfer).files].filter(f => f.type.startsWith('image/'));
+  ta.onpaste = ta.ondrop = e => { const fs = imgs(e); if (fs.length) { e.preventDefault(); up(fs); } };
   const msg = h('span', { className: 'err' });
   const save = h('button', { className: 'pri', textContent: '儲存發布', onclick: async () => {
     save.disabled = true; msg.textContent = '儲存中…';
     const rs = rows.map(r => ({ label: r.label.trim(), value: r.value.trim() })).filter(r => r.label || r.value);
-    const infobox = (it.value.trim() || rs.length) ? { title: it.value.trim(), rows: rs } : null;
+    const im = ii.value.trim();
+    const infobox = (it.value.trim() || rs.length || im) ? { title: it.value.trim(), ...(im && { image: im }), rows: rs } : null;
     const { data, error } = await sb.from('pages')
       .upsert({ slug, title: ti.value.trim() || p.title, infobox, content: ta.value }, { onConflict: 'slug' })
       .select().single();
@@ -164,9 +241,13 @@ function renderEdit(p, m) {
   m.replaceChildren(h('div', { className: 'ed' },
     h('div', { className: 'top' }, h('h1', { textContent: '編輯：' + p.title })),
     h('label', { textContent: '頁面標題' }), ti,
-    h('label', { textContent: '右側資訊欄（選填）' }), it, h('div', { style: 'margin-top:6px' }), box,
+    h('label', { textContent: '右側資訊欄（選填）' }), it, h('div', { className: 'ibr', style: 'margin-top:6px' }, ii, iu), h('div', { style: 'margin-top:6px' }), box,
     h('button', { type: 'button', textContent: '＋ 新增一列', onclick: () => { rows.push({ label: '', value: '' }); draw(); } }),
-    h('label', { textContent: '內文（Markdown，右側／下方即時預覽；站內連結可寫成 [公司介紹](#company)）' }),
+    h('label', { textContent: '內文（Markdown，右側／下方即時預覽）' }),
+    h('div', { className: 'tb' },
+      h('button', { type: 'button', textContent: '上傳並插入圖片', onclick: () => choose(true, up) }),
+      '位置', pos, '寬度', wd, st),
+    h('p', { className: 'hint', textContent: '也可直接把圖片貼上或拖進文字框。圖片語法：![圖說](網址#位置-寬度)，位置為 left／center／right，寬度為 10–100。' }),
     h('div', { className: 'split' }, ta, pv),
     h('div', { className: 'bar' }, save, cancel, msg)));
 }
